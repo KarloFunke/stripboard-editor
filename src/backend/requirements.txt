@@ -2,6 +2,7 @@ asgiref==3.13.0
 Django==6.0.10
 django-cors-headers==4.9.0
 djangorestframework==3.18.3
+gunicorn==27.0.1
 python-dotenv==1.2.4
 sqlparse==0.6.1
 whitenoise==6.12.0

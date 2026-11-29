@@ -352,10 +352,11 @@ export function resolvePackage(def: ComponentDef, value?: string, chosen?: strin
  * where, so it is drawn in one canonical direction: left to right, or top to
  * bottom standing up. Colour bands then always read the same way, and a part
  * standing on one lead always stands on the same one. True when pin 2 takes
- * the place of pin 1.
+ * the place of pin 1. An LED carries no mark colour but its flat is the
+ * cathode, so it is never reversed.
  */
 export function drawnReversed(spec: PackageSpec, pin1: { row: number; col: number }, pin2: { row: number; col: number }): boolean {
-  return !spec.mark && (pin2.col < pin1.col || (pin2.col === pin1.col && pin2.row < pin1.row));
+  return !spec.mark && spec.shape !== "led" && (pin2.col < pin1.col || (pin2.col === pin1.col && pin2.row < pin1.row));
 }
 
 /** Whether an axial part at this span has room to lie flat between its holes. */

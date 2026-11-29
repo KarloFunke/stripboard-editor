@@ -2,7 +2,7 @@
 // keep the pin ids, or the net assignments pointing at them break.
 const path = require("path");
 const OUT = path.join(__dirname, "out");
-const { packageOptions, defaultPackageId, resolvePackage, footprintFor, bodyPieces } =
+const { packageOptions, defaultPackageId, resolvePackage, footprintFor, bodyPieces, drawnReversed } =
   require(path.join(OUT, "components/stripboard/packageBodies.js"));
 const { rigidPieces, rigidShape } = require(path.join(OUT, "components/stripboard/rigidBodies.js"));
 const { getRotatedPinPositions, getComponentBounds } = require(path.join(OUT, "components/stripboard/boardLayout.js"));
@@ -202,6 +202,21 @@ for (const rotation of [0, 90, 180, 270]) {
   }
   ok(inconsistent.length === 0, `${combos} rigid packages draw the same part at every rotation`);
   for (const p of inconsistent) console.log(`       ${p}`);
+}
+
+// The marked end of a polarized 2-pin part (an LED's flat, a diode's band,
+// an electrolytic's stripe) is drawn at pin 2's end of the frame, so it must
+// land on pin 2 at every rotation. LEDs had their flat on the anode at 90
+// and 180 degrees.
+console.log("\npolarity marks");
+for (const id of ["def-led", "def-diode", "def-cap-polarized"]) {
+  const def = byId(id);
+  const spec = resolvePackage(def, "red").spec;
+  const wrong = [0, 90, 180, 270].filter((r) => {
+    const [a, b] = getRotatedPinPositions(def, { row: 10, col: 10 }, r);
+    return (drawnReversed(spec, a, b) ? a : b).pinId !== def.pins[1].id;
+  });
+  ok(wrong.length === 0, `${id} marks pin 2 at every rotation${wrong.length ? ` (wrong at ${wrong.join(", ")})` : ""}`);
 }
 
 console.log(failed === 0 ? "\nall passed" : `\n${failed} checks FAILED`);
