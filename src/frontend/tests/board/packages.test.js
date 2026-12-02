@@ -79,8 +79,8 @@ console.log("\nTO-92 leg orders");
   const npn = DEFAULT_COMPONENTS.find((d) => d.id === "def-npn");
   const nmos = DEFAULT_COMPONENTS.find((d) => d.id === "def-nmos");
   const ids = (d) => packageOptions(d).map((o) => o.id).join();
-  ok(ids(npn) === "to92,to92-ebc,to92-cbe,to92-ecb,to220", `BJT offers its own order first, then the others (${ids(npn)})`);
-  ok(ids(nmos) === "to92,to92-sgd,to92-dgs,to220", `MOSFET offers S-G-D and D-G-S (${ids(nmos)})`);
+  ok(ids(npn) === "to92,to92-ebc,to92-cbe,to92-ecb,to220,to220-ebc,to220-cbe,to220-ecb", `BJT offers its own order first, then the others (${ids(npn)})`);
+  ok(ids(nmos) === "to92,to92-sgd,to92-dgs,to220,to220-sgd,to220-dgs", `MOSFET offers S-G-D and D-G-S (${ids(nmos)})`);
   ok(defaultPackageId(npn) === "to92" && footprintFor(npn, "to92") === null, "the default keeps the definition's footprint, so stored designs do not move");
   const order = (d, id) => footprintFor(d, id).pins.slice().sort((a, b) => a.offsetRow - b.offsetRow).map((p) => p.name).join("");
   ok(order(npn, "to92-ebc") === "EBC", "E-B-C puts E, B, C in rows 0, 1, 2");
@@ -89,6 +89,9 @@ console.log("\nTO-92 leg orders");
   ok(footprintFor(nmos, "to92-ebc") === null, "a BJT order is refused on a MOSFET");
   const f = footprintFor(npn, "to92-ebc");
   ok(f.width === 1 && f.height === 3 && f.pins.every((p) => p.offsetCol === 0), "same one-column, three-row footprint");
+  const t = footprintFor(npn, "to220-ebc"), plain = footprintFor(npn, "to220");
+  ok(t.height === plain.height && t.bodyCells.length === plain.bodyCells.length, "TO-220 order keeps the plain TO-220 footprint and its overhang cells");
+  ok(t.pins.slice().sort((a, b) => a.offsetRow - b.offsetRow).map((p) => p.name).join("") === "EBC" && Math.min(...t.pins.map((p) => p.offsetRow)) === 1, "TO-220 E-B-C sits in the same three holes");
 }
 
 console.log("\nvalue parsing");
