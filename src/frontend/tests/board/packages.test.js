@@ -2,7 +2,7 @@
 // keep the pin ids, or the net assignments pointing at them break.
 const path = require("path");
 const OUT = path.join(__dirname, "out");
-const { packageOptions, defaultPackageId, resolvePackage, footprintFor, bodyPieces, drawnReversed } =
+const { suggestedPackage, packageOptions, defaultPackageId, resolvePackage, footprintFor, bodyPieces, drawnReversed } =
   require(path.join(OUT, "components/stripboard/packageBodies.js"));
 const { rigidPieces, rigidShape } = require(path.join(OUT, "components/stripboard/rigidBodies.js"));
 const { getRotatedPinPositions, getComponentBounds } = require(path.join(OUT, "components/stripboard/boardLayout.js"));
@@ -92,6 +92,23 @@ console.log("\nTO-92 leg orders");
   const t = footprintFor(npn, "to220-ebc"), plain = footprintFor(npn, "to220");
   ok(t.height === plain.height && t.bodyCells.length === plain.bodyCells.length, "TO-220 order keeps the plain TO-220 footprint and its overhang cells");
   ok(t.pins.slice().sort((a, b) => a.offsetRow - b.offsetRow).map((p) => p.name).join("") === "EBC" && Math.min(...t.pins.map((p) => p.offsetRow)) === 1, "TO-220 E-B-C sits in the same three holes");
+}
+
+console.log("\npart-number hints");
+{
+  const npn = DEFAULT_COMPONENTS.find((d) => d.id === "def-npn");
+  const nmos = DEFAULT_COMPONENTS.find((d) => d.id === "def-nmos");
+  const sug = (d, v, cur) => suggestedPackage(d, v, cur)?.id ?? null;
+  ok(sug(npn, "S8050", "to92") === "to92-ebc", "S8050 suggests TO-92 E-B-C");
+  ok(sug(npn, "s8050 d", "to92") === "to92-ebc", "case, spaces and a grade letter are ignored");
+  ok(sug(npn, "BC547B", "to92") === "to92-cbe", "BC547B suggests C-B-E");
+  ok(sug(npn, "BC5470", "to92") === null, "another digit is another part");
+  ok(sug(npn, "S8050", "to92-ebc") === null, "no hint when the legs already match");
+  ok(sug(npn, "S8050", "to220") === "to220-ebc", "a TO-220 stays a TO-220");
+  ok(sug(npn, "BC547", "to92-cbe") === null && sug(npn, "10k", "to92") === null, "nothing for a matching or unknown value");
+  ok(sug(npn, "2N7000", "to92") === null, "a MOSFET order is not offered to a BJT");
+  ok(sug(nmos, "2N7000", "to92") === "to92-sgd" && sug(nmos, "BS170", "to92-sgd") === "to92-dgs", "MOSFET parts hint too");
+  ok(sug(DEFAULT_COMPONENTS.find((d) => d.id === "def-resistor"), "S8050", null) === null, "not on a resistor");
 }
 
 console.log("\nvalue parsing");

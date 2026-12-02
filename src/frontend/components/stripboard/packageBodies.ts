@@ -9,6 +9,7 @@
 // hole span is drawn standing on one lead, which is how it would be built.
 
 import { BodyCell, ComponentDef, PinDef } from "@/types";
+import { knownLegOrder } from "../../data/knownPinouts";
 import { darken, parseCapacitance, parseLedColor, parseResistance, resistorBands } from "./componentValues";
 
 export const MM_PER_HOLE = 2.54;
@@ -228,6 +229,24 @@ export function defaultPackageId(def: ComponentDef, value?: string): string | nu
     return farads !== null && farads >= 470e-9 ? "cap-film" : "cap-ceramic";
   }
   return packageOptions(def)[0]?.id ?? null;
+}
+
+/**
+ * The package to offer when a transistor's value names a part whose legs are
+ * ordered differently from the one it is drawn as, keeping the TO-92 or TO-220
+ * shape it already has. Null when the value is unknown, the legs already match
+ * or this definition has no such order. Only ever a suggestion: switching
+ * moves pins.
+ */
+export function suggestedPackage(def: ComponentDef, value: string | undefined, current: string | null): PackageOption | null {
+  const order = knownLegOrder(value);
+  if (!order || def.footprint?.kind !== "to") return null;
+  const shape: LegShape = current?.startsWith("to220") ? "to220" : "to92";
+  const own = def.pins.map((p) => p.name);
+  const entry = Object.entries(LEG_ORDERS).find(([, o]) => o.join() === order.join());
+  const id = order.join() === own.join() ? shape : entry ? `${shape}-${entry[0]}` : null;
+  if (!id || id === current) return null;
+  return packageOptions(def).find((o) => o.id === id) ?? null;
 }
 
 const RIGID: Record<string, RigidSpec> = {
