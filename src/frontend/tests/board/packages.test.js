@@ -102,6 +102,8 @@ console.log("\npart-number hints");
   ok(sug(npn, "S8050", "to92") === "to92-ebc", "S8050 suggests TO-92 E-B-C");
   ok(sug(npn, "s8050 d", "to92") === "to92-ebc", "case, spaces and a grade letter are ignored");
   ok(sug(npn, "BC547B", "to92") === "to92-cbe", "BC547B suggests C-B-E");
+  ok(sug(npn, "2N5401", "to92") === "to92-ebc" && sug(npn, "2N5401-C", "to92") === "to92-ecb", "a -C suffix on the 2N5401 is a different order");
+  ok(sug(npn, "KSC945C", "to92") === "to92-ecb" && sug(npn, "C945", "to92") === "to92-ecb", "945 parts by maker");
   ok(sug(npn, "BC5470", "to92") === null, "another digit is another part");
   ok(sug(npn, "S8050", "to92-ebc") === null, "no hint when the legs already match");
   ok(sug(npn, "S8050", "to220") === "to220-ebc", "a TO-220 stays a TO-220");
