@@ -103,6 +103,32 @@ function canDiameter(farads: number): number {
 }
 
 const TO92: PackageOption = { id: "to92", name: "TO-92" };
+
+/**
+ * TO-92 leg orders other than the definition's own, read from the flat side
+ * left to right and written as pin names. "to92" keeps the definition's order
+ * (B-C-E, G-D-S) so stored designs never move; the rest are real parts whose
+ * makers ordered the legs differently (S8050 is E-B-C, BC547 is C-B-E).
+ */
+const TO92_ORDERS: Record<string, string[]> = {
+  "to92-ebc": ["E", "B", "C"],
+  "to92-cbe": ["C", "B", "E"],
+  "to92-ecb": ["E", "C", "B"],
+  "to92-sgd": ["S", "G", "D"],
+  "to92-dgs": ["D", "G", "S"],
+};
+
+const to92Label = (order: string[]) => `TO-92, ${order.join("-")}`;
+
+/** The orders that apply to this part: its legs are exactly these names, in another order. */
+function to92Alternatives(def: ComponentDef): PackageOption[] {
+  const names = def.pins.map((p) => p.name);
+  if (names.length !== 3) return [];
+  const own = names.join();
+  return Object.entries(TO92_ORDERS)
+    .filter(([, order]) => order.join() !== own && [...order].sort().join() === [...names].sort().join())
+    .map(([id, order]) => ({ id, name: to92Label(order), movesPins: true }));
+}
 const TO220: PackageOption = { id: "to220", name: "TO-220 with tab", movesPins: true };
 
 function connectorPins(def: ComponentDef): number | null {
@@ -127,7 +153,12 @@ export function packageOptions(def: ComponentDef): PackageOption[] {
   switch (def.footprint?.kind) {
     case "dip": return [{ id: "dip", name: "DIP" }];
     case "breakout": return [{ id: "module", name: "Breakout board" }];
-    case "to": return [TO92, TO220];
+    case "to": {
+      const alternatives = to92Alternatives(def);
+      // Only a part that has alternatives needs its default told apart by order
+      const own = alternatives.length > 0 ? { ...TO92, name: to92Label(def.pins.map((p) => p.name)) } : TO92;
+      return [own, ...alternatives, TO220];
+    }
   }
   switch (def.id) {
     case "def-resistor":
@@ -191,6 +222,8 @@ const RIGID: Record<string, RigidSpec> = {
   dip: { id: "dip", name: "DIP", shape: "dip", fill: "#2b2b2b" },
   module: { id: "module", name: "Breakout board", shape: "module", fill: "#1f6b4a" },
   to92: { id: "to92", name: "TO-92", shape: "to92", fill: "#1c1c1c", coversPins: true },
+  ...Object.fromEntries(Object.entries(TO92_ORDERS).map(([id, order]): [string, RigidSpec] =>
+    [id, { id, name: to92Label(order), shape: "to92", fill: "#1c1c1c", coversPins: true }])),
   to220: { id: "to220", name: "TO-220 with tab", shape: "to220", fill: "#1c1c1c", coversPins: true },
   tact: { id: "tact", name: "Tactile, 6 mm", shape: "tact", fill: "#1f1f1f" },
   slide: { id: "slide", name: "Slide switch", shape: "slide", fill: "#1c1c1c", coversPins: true },
@@ -315,6 +348,14 @@ export function footprintFor(def: ComponentDef, packageId: string): PackageFootp
     // Three legs in one line, 2.54 mm apart, under a body 9.5 mm long.
     const pins = def.pins.map((pin, i) => ({ ...pin, offsetRow: i, offsetCol: 0 }));
     return { width: 1, height: pins.length, pins };
+  }
+  const order = TO92_ORDERS[packageId];
+  if (order) {
+    // The same three holes in a line; only which leg sits in which changes.
+    const slot = (pin: PinDef) => order.indexOf(pin.name);
+    if (def.pins.some((p) => slot(p) < 0)) return null;
+    const pins = def.pins.map((pin) => ({ ...pin, offsetRow: slot(pin), offsetCol: 0 }));
+    return { width: 1, height: 3, pins };
   }
   if (packageId === "to220") {
     // Upright it is 10.2 mm wide against legs 5.08 apart, so it overhangs one

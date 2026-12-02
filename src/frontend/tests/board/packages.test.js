@@ -74,6 +74,23 @@ for (const def of DEFAULT_COMPONENTS) {
 ok(problems.length === 0, `${drawn} package and definition combinations draw cleanly`);
 for (const p of problems) console.log(`       ${p}`);
 
+console.log("\nTO-92 leg orders");
+{
+  const npn = DEFAULT_COMPONENTS.find((d) => d.id === "def-npn");
+  const nmos = DEFAULT_COMPONENTS.find((d) => d.id === "def-nmos");
+  const ids = (d) => packageOptions(d).map((o) => o.id).join();
+  ok(ids(npn) === "to92,to92-ebc,to92-cbe,to92-ecb,to220", `BJT offers its own order first, then the others (${ids(npn)})`);
+  ok(ids(nmos) === "to92,to92-sgd,to92-dgs,to220", `MOSFET offers S-G-D and D-G-S (${ids(nmos)})`);
+  ok(defaultPackageId(npn) === "to92" && footprintFor(npn, "to92") === null, "the default keeps the definition's footprint, so stored designs do not move");
+  const order = (d, id) => footprintFor(d, id).pins.slice().sort((a, b) => a.offsetRow - b.offsetRow).map((p) => p.name).join("");
+  ok(order(npn, "to92-ebc") === "EBC", "E-B-C puts E, B, C in rows 0, 1, 2");
+  ok(order(npn, "to92-cbe") === "CBE" && order(npn, "to92-ecb") === "ECB", "C-B-E and E-C-B likewise");
+  ok(order(nmos, "to92-sgd") === "SGD", "S-G-D for a MOSFET");
+  ok(footprintFor(nmos, "to92-ebc") === null, "a BJT order is refused on a MOSFET");
+  const f = footprintFor(npn, "to92-ebc");
+  ok(f.width === 1 && f.height === 3 && f.pins.every((p) => p.offsetCol === 0), "same one-column, three-row footprint");
+}
+
 console.log("\nvalue parsing");
 const resistances = [["10k", 10000], ["10K", 10000], ["4k7", 4700], ["4.7 kΩ", 4700], ["100R", 100],
   ["150", 150], ["1Meg", 1e6], ["1m", 1e6], ["2k2", 2200], ["1000", 1000], ["0.47", 0.47]];

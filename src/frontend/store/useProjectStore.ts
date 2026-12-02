@@ -851,6 +851,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         // hole, or goes back to the unplaced list when it no longer fits.
         const oldDef = resolveComponentDef(c, s.componentDefs);
         const newDef = resolveComponentDef(next, s.componentDefs);
+        // Same outline, legs swapped (a TO-92 leg order): the body stays put.
+        if (oldDef && newDef) {
+          const ob = getComponentBounds(oldDef, c.boardPos, c.rotation);
+          const nb = getComponentBounds(newDef, c.boardPos, c.rotation);
+          if (ob.minRow === nb.minRow && ob.maxRow === nb.maxRow && ob.minCol === nb.minCol && ob.maxCol === nb.maxCol) return next;
+        }
         const before = oldDef && getComponentPinPositions(c, oldDef)[0];
         const after = newDef && getComponentPinPositions(next, newDef)[0];
         if (!newDef || !before || !after) return { ...next, boardPos: null, flexibleEndPos: undefined };

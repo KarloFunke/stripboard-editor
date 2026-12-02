@@ -1703,7 +1703,7 @@ export default function StripboardCanvas({
                   label: o.movesPins ? `${o.name} (moves pins)` : o.name,
                   checked: o.id === current,
                   title: o.movesPins
-                    ? "Changes the footprint: the part stays with its first pin where it is, or goes back to the unplaced list if it no longer fits"
+                    ? "Changes the footprint: the part keeps its place when the outline is the same, otherwise it stays with its first pin where it is, or goes back to the unplaced list if it no longer fits"
                     : undefined,
                   onClick: () => {
                     track("package-set", { scope: "one" });
