@@ -65,6 +65,7 @@ export default function SchematicComponentBlock({
   const [editPinValue, setEditPinValue] = useState("");
   const [draggingLabel, setDraggingLabel] = useState(false);
   const [didDragLabel, setDidDragLabel] = useState(false);
+  const suggesting = useRef(false);
   const pinLabelSnapshotPushed = useRef(false);
   const labelSnapshotPushed = useRef(false);
   const lockedLabelDown = useRef<{ x: number; y: number } | null>(null);
@@ -148,15 +149,20 @@ export default function SchematicComponentBlock({
   // A value like S8050 names a part whose legs may be ordered differently from
   // the package it is drawn as. Ask rather than switch: switching moves pins.
   const suggestLegOrder = async (value: string) => {
-    if (!def) return;
+    if (!def || suggesting.current) return;
     const current = component.package ?? defaultPackageId(def, component.value);
     const option = suggestedPackage(def, value, current);
     if (!option) return;
+    // Not inside the Enter keydown that committed the value: the dialog's
+    // focused button would take that same Enter as a click and confirm itself.
+    suggesting.current = true;
+    await new Promise((resolve) => setTimeout(resolve, 150));
     const ok = await confirmAction(
       "Different leg order",
       `${value} is usually ${option.name}. Switch this part to it? Its legs change places in the board holes, so check any wires on it afterwards.`,
       "Switch",
     );
+    suggesting.current = false;
     if (ok) setComponentPackage(component.id, option.id, "one");
   };
 
