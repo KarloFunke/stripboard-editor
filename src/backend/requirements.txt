@@ -1,5 +1,5 @@
-asgiref==3.13.0
-Django==6.0.10
+asgiref==3.14.0
+Django==6.1.4
 django-cors-headers==4.9.0
 djangorestframework==3.18.3
 gunicorn==27.0.1
