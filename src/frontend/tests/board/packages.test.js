@@ -2,7 +2,7 @@
 // keep the pin ids, or the net assignments pointing at them break.
 const path = require("path");
 const OUT = path.join(__dirname, "out");
-const { packageOptions, defaultPackageId, resolvePackage, footprintFor, bodyPieces, drawnReversed } =
+const { suggestedPackage, packageOptions, defaultPackageId, resolvePackage, footprintFor, bodyPieces, drawnReversed } =
   require(path.join(OUT, "components/stripboard/packageBodies.js"));
 const { rigidPieces, rigidShape } = require(path.join(OUT, "components/stripboard/rigidBodies.js"));
 const { getRotatedPinPositions, getComponentBounds } = require(path.join(OUT, "components/stripboard/boardLayout.js"));
@@ -73,6 +73,45 @@ for (const def of DEFAULT_COMPONENTS) {
 }
 ok(problems.length === 0, `${drawn} package and definition combinations draw cleanly`);
 for (const p of problems) console.log(`       ${p}`);
+
+console.log("\nTO-92 leg orders");
+{
+  const npn = DEFAULT_COMPONENTS.find((d) => d.id === "def-npn");
+  const nmos = DEFAULT_COMPONENTS.find((d) => d.id === "def-nmos");
+  const ids = (d) => packageOptions(d).map((o) => o.id).join();
+  ok(ids(npn) === "to92,to92-ebc,to92-cbe,to92-ecb,to220,to220-ebc,to220-cbe,to220-ecb", `BJT offers its own order first, then the others (${ids(npn)})`);
+  ok(ids(nmos) === "to92,to92-sgd,to92-dgs,to220,to220-sgd,to220-dgs", `MOSFET offers S-G-D and D-G-S (${ids(nmos)})`);
+  ok(defaultPackageId(npn) === "to92" && footprintFor(npn, "to92") === null, "the default keeps the definition's footprint, so stored designs do not move");
+  const order = (d, id) => footprintFor(d, id).pins.slice().sort((a, b) => a.offsetRow - b.offsetRow).map((p) => p.name).join("");
+  ok(order(npn, "to92-ebc") === "EBC", "E-B-C puts E, B, C in rows 0, 1, 2");
+  ok(order(npn, "to92-cbe") === "CBE" && order(npn, "to92-ecb") === "ECB", "C-B-E and E-C-B likewise");
+  ok(order(nmos, "to92-sgd") === "SGD", "S-G-D for a MOSFET");
+  ok(footprintFor(nmos, "to92-ebc") === null, "a BJT order is refused on a MOSFET");
+  const f = footprintFor(npn, "to92-ebc");
+  ok(f.width === 1 && f.height === 3 && f.pins.every((p) => p.offsetCol === 0), "same one-column, three-row footprint");
+  const t = footprintFor(npn, "to220-ebc"), plain = footprintFor(npn, "to220");
+  ok(t.height === plain.height && t.bodyCells.length === plain.bodyCells.length, "TO-220 order keeps the plain TO-220 footprint and its overhang cells");
+  ok(t.pins.slice().sort((a, b) => a.offsetRow - b.offsetRow).map((p) => p.name).join("") === "EBC" && Math.min(...t.pins.map((p) => p.offsetRow)) === 1, "TO-220 E-B-C sits in the same three holes");
+}
+
+console.log("\npart-number hints");
+{
+  const npn = DEFAULT_COMPONENTS.find((d) => d.id === "def-npn");
+  const nmos = DEFAULT_COMPONENTS.find((d) => d.id === "def-nmos");
+  const sug = (d, v, cur) => suggestedPackage(d, v, cur)?.id ?? null;
+  ok(sug(npn, "S8050", "to92") === "to92-ebc", "S8050 suggests TO-92 E-B-C");
+  ok(sug(npn, "s8050 d", "to92") === "to92-ebc", "case, spaces and a grade letter are ignored");
+  ok(sug(npn, "BC547B", "to92") === "to92-cbe", "BC547B suggests C-B-E");
+  ok(sug(npn, "2N5401", "to92") === "to92-ebc" && sug(npn, "2N5401-C", "to92") === "to92-ecb", "a -C suffix on the 2N5401 is a different order");
+  ok(sug(npn, "KSC945C", "to92") === "to92-ecb" && sug(npn, "C945", "to92") === "to92-ecb", "945 parts by maker");
+  ok(sug(npn, "BC5470", "to92") === null, "another digit is another part");
+  ok(sug(npn, "S8050", "to92-ebc") === null, "no hint when the legs already match");
+  ok(sug(npn, "S8050", "to220") === "to220-ebc", "a TO-220 stays a TO-220");
+  ok(sug(npn, "BC547", "to92-cbe") === null && sug(npn, "10k", "to92") === null, "nothing for a matching or unknown value");
+  ok(sug(npn, "2N7000", "to92") === null, "a MOSFET order is not offered to a BJT");
+  ok(sug(nmos, "2N7000", "to92") === "to92-sgd" && sug(nmos, "BS170", "to92-sgd") === "to92-dgs", "MOSFET parts hint too");
+  ok(sug(DEFAULT_COMPONENTS.find((d) => d.id === "def-resistor"), "S8050", null) === null, "not on a resistor");
+}
 
 console.log("\nvalue parsing");
 const resistances = [["10k", 10000], ["10K", 10000], ["4k7", 4700], ["4.7 kΩ", 4700], ["100R", 100],

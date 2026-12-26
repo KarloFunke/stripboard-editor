@@ -41,6 +41,7 @@ import {
 } from "./connectivity";
 import { StripSegment, findSegmentIndex } from "./stripSegments";
 import { bodyStyle, bellyPath, dipNotch, usbPort } from "./componentGlyphs";
+import { PartBody, partDrawing } from "./partDrawing";
 import { defaultPackageId, packageOptions } from "./packageBodies";
 import PlacedComponent, { suppressNextCanvasClick } from "./PlacedComponent";
 import CutMark from "./CutMark";
@@ -1576,9 +1577,14 @@ export default function StripboardCanvas({
                 strokeDasharray="4 3"
               />
             );
+            // The body the part will have once placed (a package's real shape,
+            // leg order and turn), so the ghost agrees with what the drop gives.
+            const ghostDrawing = ghostDef.flexible ? null : partDrawing(ghostDef, { ...comp, boardPos: ghostPos }, holeCenter, HOLE_SPACING);
             let ghostBody = rectGhost;
             let ghostNotch: React.ReactNode = null;
-            if (ghostStyle === "belly" && ghostPins.length === 3) {
+            if (ghostDrawing) {
+              ghostBody = <PartBody drawing={ghostDrawing} outline="var(--selection-stroke)" fill="var(--selection-fill)" strokeWidth={1.5} dashed={false} />;
+            } else if (ghostStyle === "belly" && ghostPins.length === 3) {
               ghostBody = (
                 <path d={bellyPath(ghostPt(0), ghostPt(2), ghostPad)} fill="var(--selection-fill)" stroke="var(--selection-stroke)" strokeWidth={1.5} />
               );
@@ -1703,7 +1709,7 @@ export default function StripboardCanvas({
                   label: o.movesPins ? `${o.name} (moves pins)` : o.name,
                   checked: o.id === current,
                   title: o.movesPins
-                    ? "Changes the footprint: the part stays with its first pin where it is, or goes back to the unplaced list if it no longer fits"
+                    ? "Changes the footprint: the part keeps its place when the outline is the same, otherwise it stays with its first pin where it is, or goes back to the unplaced list if it no longer fits"
                     : undefined,
                   onClick: () => {
                     track("package-set", { scope: "one" });

@@ -6,6 +6,8 @@ import { Component } from "@/types";
 import { resolveComponentDef } from "@/utils/resolveComponentDef";
 import SymbolRenderer, { getSymbolBounds, getRotatedPinPositions } from "./SymbolRenderer";
 import { getSymbolDef } from "@/data/symbolDefs";
+import { confirmAction } from "@/lib/dialog";
+import { defaultPackageId, suggestedPackage } from "@/components/stripboard/packageBodies";
 
 interface Props {
   component: Component;
@@ -32,6 +34,7 @@ export default function SchematicComponentBlock({
   const updateLabel = useProjectStore((s) => s.updateLabel);
   const updateComponentValue = useProjectStore((s) => s.updateComponentValue);
   const transact = useProjectStore((s) => s.transact);
+  const setComponentPackage = useProjectStore((s) => s.setComponentPackage);
   const updatePinName = useProjectStore((s) => s.updatePinName);
   const updateLabelOffset = useProjectStore((s) => s.updateLabelOffset);
   const updatePinLabelOffset = useProjectStore((s) => s.updatePinLabelOffset);
@@ -62,6 +65,7 @@ export default function SchematicComponentBlock({
   const [editPinValue, setEditPinValue] = useState("");
   const [draggingLabel, setDraggingLabel] = useState(false);
   const [didDragLabel, setDidDragLabel] = useState(false);
+  const suggesting = useRef(false);
   const pinLabelSnapshotPushed = useRef(false);
   const labelSnapshotPushed = useRef(false);
   const lockedLabelDown = useRef<{ x: number; y: number } | null>(null);
@@ -142,6 +146,26 @@ export default function SchematicComponentBlock({
     window.addEventListener("mouseup", up);
   };
 
+  // A value like S8050 names a part whose legs may be ordered differently from
+  // the package it is drawn as. Ask rather than switch: switching moves pins.
+  const suggestLegOrder = async (value: string) => {
+    if (!def || suggesting.current) return;
+    const current = component.package ?? defaultPackageId(def, component.value);
+    const option = suggestedPackage(def, value, current);
+    if (!option) return;
+    // Not inside the Enter keydown that committed the value: the dialog's
+    // focused button would take that same Enter as a click and confirm itself.
+    suggesting.current = true;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const ok = await confirmAction(
+      "Different leg order",
+      `${value} is usually ${option.name}. Switch this part to it? Its legs change places in the board holes, so check any wires on it afterwards.`,
+      "Switch",
+    );
+    suggesting.current = false;
+    if (ok) setComponentPackage(component.id, option.id, "one");
+  };
+
   const commitLabel = () => {
     const trimmedLabel = editLabelValue.trim();
     const trimmedValue = editValueValue.trim();
@@ -153,6 +177,7 @@ export default function SchematicComponentBlock({
         if (valueChanged) updateComponentValue(component.id, trimmedValue);
       });
     }
+    if (valueChanged) void suggestLegOrder(trimmedValue);
     setEditingLabel(false);
   };
 
